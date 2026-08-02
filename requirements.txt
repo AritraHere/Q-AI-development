@@ -1,0 +1,10 @@
+crewai>=0.80.0
+python-dotenv
+pydantic>=2.0
+scikit-learn>=1.4.0
+sentence-transformers>=2.2.0
+numpy
+joblib
+chromadb>=1.5.0
+
+# ponytail: CrewAI/chromadb use pydantic v1 — requires Python 3.11–3.13 (not 3.14+)
