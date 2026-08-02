@@ -1,0 +1,69 @@
+[
+  {
+    "stakeholder": "Alex",
+    "scenario": "small_talk",
+    "reply_mode": "small_talk",
+    "intent": "greeting",
+    "urgency": "low",
+    "emotion": "Neutral",
+    "escalation": "stable",
+    "gate_status": "approved",
+    "style_similarity": 0.885,
+    "verbose_flag": false
+  },
+  {
+    "stakeholder": "Alex",
+    "scenario": "pricing_inquiry",
+    "reply_mode": "substantive",
+    "intent": "general",
+    "urgency": "low",
+    "emotion": "Neutral",
+    "escalation": "stable",
+    "gate_status": "reject",
+    "style_similarity": 0.443
+  },
+  {
+    "stakeholder": "Alex",
+    "scenario": "login_issue",
+    "reply_mode": "substantive",
+    "intent": "general",
+    "urgency": "high",
+    "emotion": "Neutral",
+    "escalation": "stable",
+    "gate_status": "reject",
+    "style_similarity": 0.458
+  },
+  {
+    "stakeholder": "Alex",
+    "scenario": "angry_complaint",
+    "reply_mode": "substantive",
+    "intent": "general",
+    "urgency": "medium",
+    "emotion": "Neutral",
+    "escalation": "escalating",
+    "gate_status": "reject",
+    "style_similarity": 0.46
+  },
+  {
+    "stakeholder": "Alex",
+    "scenario": "praise",
+    "reply_mode": "substantive",
+    "intent": "general",
+    "urgency": "low",
+    "emotion": "Neutral",
+    "escalation": "stable",
+    "gate_status": "reject",
+    "style_similarity": 0.438
+  },
+  {
+    "stakeholder": "Alex",
+    "scenario": "cancellation",
+    "reply_mode": "substantive",
+    "intent": "general",
+    "urgency": "medium",
+    "emotion": "Neutral",
+    "escalation": "stable",
+    "gate_status": "reject",
+    "style_similarity": 0.334
+  }
+]

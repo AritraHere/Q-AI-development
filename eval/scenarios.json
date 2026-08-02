@@ -1,0 +1,34 @@
+{
+  "styles": [
+    {
+      "name": "Alex",
+      "description": "General mock small-business owner. Casual, warm, direct. Short sentences. Brief for casual chat; clear next step for support issues."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "small_talk",
+      "message": "how's everything going?"
+    },
+    {
+      "id": "pricing_inquiry",
+      "message": "Hi, can you tell me how much the pro plan costs per month?"
+    },
+    {
+      "id": "login_issue",
+      "message": "I can't log in and I've tried resetting my password twice."
+    },
+    {
+      "id": "angry_complaint",
+      "message": "This is unacceptable. I've been waiting three days with no reply."
+    },
+    {
+      "id": "praise",
+      "message": "Just wanted to say your product is amazing. Great work!"
+    },
+    {
+      "id": "cancellation",
+      "message": "I'd like to cancel my subscription at the end of this month please."
+    }
+  ]
+}
