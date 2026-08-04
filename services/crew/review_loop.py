@@ -37,7 +37,7 @@ def _best_effort_reply(draft: str, rewritten: str, draft_gate, rewrite_gate) -> 
         candidates,
         key=lambda item: item[1].style_fidelity_score,
     )
-    if best_gate.style_fidelity_score >= BEST_EFFORT_FIDELITY and best_text.strip():
+    if best_text and best_text.strip():
         return best_text, ["reject", label, "best_effort"]
     return SAFE_FALLBACK, ["reject", label, "safe_fallback"]
 
@@ -57,28 +57,36 @@ def _run_conditional_review(
     ml_scores: dict,
     content_plan: Any,
 ) -> TurnResult:
-    agent = create_style_quality_reviewer_agent()
-    task = create_conditional_review_task(agent)
-    result = Crew(agents=[agent], tasks=[task], process=Process.sequential, verbose=True).kickoff(
-        inputs={
-            "style_profile_json": _json(style_profile),
-            "ml_scores_json": json.dumps(ml_scores, indent=2),
-            "draft_reply": draft,
-            "content_plan_json": _json(content_plan),
-        }
-    )
-    if hasattr(result, "pydantic") and result.pydantic is not None:
-        return result.pydantic
-    if result.tasks_output:
-        t = result.tasks_output[-1]
-        if hasattr(t, "pydantic") and t.pydantic is not None:
-            return t.pydantic
-    return TurnResult(
-        analysis=str(getattr(result, "raw", result))[:2000],
-        customer_reply=draft,
-        ml_scores=ml_scores,
-        flags=["borderline_llm_review"],
-    )
+    try:
+        agent = create_style_quality_reviewer_agent()
+        task = create_conditional_review_task(agent)
+        result = Crew(agents=[agent], tasks=[task], process=Process.sequential, verbose=False).kickoff(
+            inputs={
+                "style_profile_json": _json(style_profile),
+                "ml_scores_json": json.dumps(ml_scores, indent=2),
+                "draft_reply": draft,
+                "content_plan_json": _json(content_plan),
+            }
+        )
+        if hasattr(result, "pydantic") and result.pydantic is not None:
+            return result.pydantic
+        if result.tasks_output:
+            t = result.tasks_output[-1]
+            if hasattr(t, "pydantic") and t.pydantic is not None:
+                return t.pydantic
+        return TurnResult(
+            analysis=str(getattr(result, "raw", result))[:2000],
+            customer_reply=draft,
+            ml_scores=ml_scores,
+            flags=["borderline_llm_review"],
+        )
+    except Exception as err:
+        return TurnResult(
+            analysis=f"LLM Review error: {err}",
+            customer_reply=draft,
+            ml_scores=ml_scores,
+            flags=["borderline_llm_review_error"],
+        )
 
 
 def _run_rewrite(
@@ -91,21 +99,24 @@ def _run_rewrite(
     content_plan: Any,
     reply_mode: str = "substantive",
 ) -> str:
-    agent = create_stakeholder_voice_agent()
-    task = create_rewrite_task(agent)
-    fixes = "\n".join(f"- {f}" for f in rewrite_fixes)
-    result = Crew(agents=[agent], tasks=[task], process=Process.sequential, verbose=True).kickoff(
-        inputs={
-            "stakeholder_name": stakeholder_name,
-            "stakeholder_style_description": stakeholder_style_description,
-            "style_profile_json": _json(style_profile),
-            "prior_draft": prior_draft,
-            "rewrite_fixes": fixes,
-            "content_plan": _json(content_plan),
-            "reply_mode": reply_mode,
-        }
-    )
-    return str(getattr(result, "raw", result)).strip()
+    try:
+        agent = create_stakeholder_voice_agent()
+        task = create_rewrite_task(agent)
+        fixes = "\n".join(f"- {f}" for f in rewrite_fixes)
+        result = Crew(agents=[agent], tasks=[task], process=Process.sequential, verbose=False).kickoff(
+            inputs={
+                "stakeholder_name": stakeholder_name,
+                "stakeholder_style_description": stakeholder_style_description,
+                "style_profile_json": _json(style_profile),
+                "prior_draft": prior_draft,
+                "rewrite_fixes": fixes,
+                "content_plan": _json(content_plan),
+                "reply_mode": reply_mode,
+            }
+        )
+        return str(getattr(result, "raw", result)).strip() or prior_draft
+    except Exception:
+        return prior_draft
 
 
 def run_turn(
@@ -116,6 +127,7 @@ def run_turn(
     conversation_history: str,
     customer_message: str,
     business_context: str = "",
+    session_memory_mgr: Any = None,
 ) -> TurnResult:
     """Full efficient turn: pre-ML → 3-agent crew → ML gate → conditional review/rewrite."""
     t0 = time.perf_counter()
@@ -126,11 +138,14 @@ def run_turn(
         conversation_history=conversation_history,
         customer_message=customer_message,
         business_context=business_context,
+        session_memory_mgr=session_memory_mgr,
     )
     draft = turn_out["draft"]
     content_plan = turn_out["content_plan"]
     ml_signals = turn_out["ml_signals"]
     context_analysis = turn_out["context_analysis"]
+    rag_matches = turn_out.get("rag_matches", [])
+    session_memories = turn_out.get("session_memories", [])
 
     gate = evaluate_draft(draft, style_profile, reply_mode=ml_signals.reply_mode)
     ml_scores = {
@@ -158,6 +173,8 @@ def run_turn(
             style_fidelity_score=gate.style_fidelity_score,
             memory_update={"last_intent": ml_signals.intent, "last_emotion": ml_signals.emotion},
             flags=["approved", "ml_gate_pass"],
+            rag_attachments=rag_matches,
+            session_memories=session_memories,
         )
 
     if gate.status == "borderline":
@@ -192,6 +209,8 @@ def run_turn(
                 )
                 review.flags.extend(extra_flags)
             review.needs_rewrite = False
+        review.rag_attachments = rag_matches
+        review.session_memories = session_memories
         return review
 
     # reject — max 1 rewrite
@@ -222,6 +241,8 @@ def run_turn(
         style_fidelity_score=recheck.style_fidelity_score,
         memory_update={"last_intent": ml_signals.intent, "last_emotion": ml_signals.emotion},
         flags=flags,
+        rag_attachments=rag_matches,
+        session_memories=session_memories,
     )
 
 

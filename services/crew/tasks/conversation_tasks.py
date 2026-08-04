@@ -23,11 +23,18 @@ Latest message:
 Pre-computed ML signals:
 {ml_signals_json}
 
+Retrieved Session Memory (past user facts):
+{session_memory_context}
+
+Retrieved RAG Knowledge Base Chunks:
+{rag_context}
+
 CRITICAL rules:
 - Always read the literal customer message first. It overrides weak ML labels.
 - If ml_reliable is false OR any confidence is below 0.40, treat ML intent/emotion as hints only.
+- Cross-reference retrieved RAG Knowledge Base Chunks for factual accuracy.
 - A casual greeting (e.g. "hi", "hey", "what's up") is NOT pricing, support, or frustration.
-- Never invent pricing, billing, or escalation topics unless the customer explicitly mentions them.
+- Never invent pricing, billing, or escalation topics unless the customer explicitly mentions them or retrieved docs specify them.
 - If signal_notes is present, follow that guidance.
 
 Output ContextAnalysis:
@@ -42,11 +49,11 @@ Output ContextAnalysis:
 STRATEGIST = """Create a response CONTENT PLAN (not final wording).
 
 Use ContextAnalysis from the prior task.
-Business context: {business_context}
+Business & RAG Knowledge Context: {business_context}
 Reply mode: {reply_mode}
 
 Output ContentPlan:
-- key_points (ordered bullets)
+- key_points (ordered bullets — use exact facts from retrieved RAG knowledge base if present)
 - boundaries (what NOT to promise)
 - next_step
 - posture (from context analysis)

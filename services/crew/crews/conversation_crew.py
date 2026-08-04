@@ -16,6 +16,9 @@ from ..tasks.conversation_tasks import (
 )
 
 
+from ..orchestrator import prepare_turn_context
+
+
 def _json(obj: Any) -> str:
     if obj is None:
         return "{}"
@@ -39,7 +42,7 @@ def create_conversation_crew() -> Crew:
         agents=[context_agent, strategist_agent, voice_agent],
         tasks=[context_task, strategist_task, voice_task],
         process=Process.sequential,
-        verbose=True,
+        verbose=False,  # Clean chat UX; use --debug for raw outputs
     )
 
 
@@ -51,10 +54,17 @@ def run_conversation_turn(
     conversation_history: str,
     customer_message: str,
     business_context: str = "",
+    session_memory_mgr: Any = None,
 ):
-    """Run 3-agent crew with pre-computed ML signals."""
+    """Run 3-agent crew with pre-computed ML signals + RAG + mem0 session memory."""
     history = conversation_history or "(no prior turns)"
-    ml_signals = compute_ml_signals(customer_message, history)
+    turn_ctx = prepare_turn_context(
+        customer_message,
+        history,
+        session_memory_mgr=session_memory_mgr,
+        business_context=business_context,
+    )
+    ml_signals = turn_ctx["ml_signals"]
 
     result = create_conversation_crew().kickoff(
         inputs={
@@ -63,14 +73,20 @@ def run_conversation_turn(
             "style_profile_json": _json(style_profile),
             "conversation_history": history,
             "customer_message": customer_message,
-            "business_context": business_context or "(none provided)",
+            "business_context": turn_ctx["combined_context"],
+            "rag_context": turn_ctx["rag_context_text"],
+            "session_memory_context": turn_ctx["session_memory_text"],
             "ml_signals_json": _json(ml_signals),
             "reply_mode": ml_signals.reply_mode,
         }
     )
+    # Extract draft from crew result — try tasks_output first, then result.raw
     draft = ""
     if result.tasks_output:
         draft = str(getattr(result.tasks_output[-1], "raw", "")).strip()
+    # Fallback: use crew-level final output (shown in "Crew Completion" box)
+    if not draft:
+        draft = str(getattr(result, "raw", "")).strip()
 
     context_analysis = None
     content_plan = None
@@ -89,4 +105,6 @@ def run_conversation_turn(
         "context_analysis": context_analysis,
         "content_plan": content_plan,
         "crew_result": result,
+        "rag_matches": turn_ctx["rag_matches"],
+        "session_memories": turn_ctx["session_memories"],
     }

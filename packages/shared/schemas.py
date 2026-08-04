@@ -85,6 +85,8 @@ class TurnResult(BaseModel):
     flags: list[str] = Field(default_factory=list)
     needs_rewrite: bool = False
     rewrite_fixes: list[str] = Field(default_factory=list)
+    rag_attachments: list[dict[str, Any]] = Field(default_factory=list)
+    session_memories: list[str] = Field(default_factory=list)
 
 
 class SessionInput(BaseModel):
