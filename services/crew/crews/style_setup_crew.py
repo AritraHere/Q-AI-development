@@ -12,7 +12,7 @@ def create_style_setup_crew() -> Crew:
         agents=[agent],
         tasks=[create_interpret_style_task(agent)],
         process=Process.sequential,
-        verbose=True,
+        verbose=False,
     )
 
 

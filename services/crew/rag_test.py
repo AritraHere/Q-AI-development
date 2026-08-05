@@ -72,7 +72,7 @@ def ingest_document(file_path: str | Path) -> int:
         from docling.document_converter import PdfFormatOption
 
         pipeline_options = PdfPipelineOptions()
-        pipeline_options.do_ocr = True
+        pipeline_options.do_ocr = False
         pipeline_options.do_table_structure = True
         converter = DocumentConverter(
             format_options={

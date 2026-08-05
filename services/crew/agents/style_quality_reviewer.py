@@ -16,6 +16,6 @@ def create_style_quality_reviewer_agent() -> Agent:
             "content coverage, and safety."
         ),
         llm=get_quality_llm(temperature=0.2),
-        verbose=True,
+        verbose=False,
         allow_delegation=False,
     )

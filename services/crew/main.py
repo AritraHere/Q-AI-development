@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -14,6 +15,10 @@ if str(_REPO) not in sys.path:
 from dotenv import load_dotenv
 
 load_dotenv(_REPO / ".env")
+os.environ.setdefault("ANONYMIZED_TELEMETRY", "False")
+os.environ.setdefault("CREWAI_DISABLE_TELEMETRY", "true")
+os.environ.setdefault("OTEL_SDK_DISABLED", "true")
+os.environ.setdefault("POSTHOG_DISABLED", "true")
 
 from services.crew.runtime_check import require_supported_python
 
@@ -67,17 +72,6 @@ def _print_debug_turn(result: TurnResult) -> None:
 
 def _print_clean_reply(stakeholder_name: str, result: TurnResult) -> None:
     print(f"\n{stakeholder_name}> {result.customer_reply}\n")
-
-    # Render attached tables or document citations cleanly if present
-    if result.rag_attachments:
-        for rag in result.rag_attachments:
-            if isinstance(rag, dict) and rag.get("has_table") and rag.get("table_snippet"):
-                src = rag.get("source", rag.get("source_file", "Unknown"))
-                print("┌─────────────────────────────────────────────────────────────┐")
-                print(f"│ 📊 Attached Reference Table ({src})")
-                print("└─────────────────────────────────────────────────────────────┘")
-                print(f"{rag['table_snippet']}\n")
-
 
 def _resolve_profile(stakeholder_name: str, style_description: str, run_setup: bool) -> StyleProfile:
     if not run_setup:

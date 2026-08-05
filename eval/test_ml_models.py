@@ -18,8 +18,24 @@ from services.crew.ml.style_similarity import score_style_similarity
 from services.crew.ml.urgency_classifier import predict_urgency
 from services.crew.ml.signal_postprocess import detect_reply_mode
 from services.crew.ml_gate import BORDERLINE_THRESHOLD, STYLE_SIM_THRESHOLD, evaluate_draft
-from services.crew.orchestrator import compute_ml_signals
-from packages.shared.schemas import StyleProfile
+from services.crew.orchestrator import compute_ml_signals, evaluate_knowledge_status
+from services.crew.review_loop import SAFE_FALLBACK
+from services.crew.tasks.conversation_tasks import VOICE
+from packages.shared.schemas import MLSignals, StyleProfile
+
+
+def _substantive_signals() -> MLSignals:
+    return MLSignals(
+        intent="inquiry",
+        intent_confidence=0.9,
+        urgency="low",
+        urgency_confidence=0.9,
+        emotion="Neutral",
+        emotion_confidence=0.9,
+        escalation="stable",
+        escalation_confidence=0.9,
+        reply_mode="substantive",
+    )
 
 
 def test_intent_classifier():
@@ -148,6 +164,92 @@ def test_ml_gate_small_talk_fixes():
     assert "Match StyleProfile sample_phrases more closely" not in gate.rewrite_fixes
 
 
+def test_knowledge_status_business_context_grounded():
+    status = evaluate_knowledge_status(
+        ml_signals=_substantive_signals(),
+        business_context="Enterprise includes SSO.",
+    )
+    assert status.answer_mode == "grounded_answer"
+    assert status.confidence == 1.0
+
+
+def test_knowledge_status_strong_rag_grounded():
+    status = evaluate_knowledge_status(
+        ml_signals=_substantive_signals(),
+        rag_matches=[{"distance": 0.30}],
+    )
+    assert status.answer_mode == "grounded_answer"
+
+
+def test_knowledge_status_weak_rag_partial():
+    status = evaluate_knowledge_status(
+        ml_signals=_substantive_signals(),
+        rag_matches=[{"distance": 0.60}],
+    )
+    assert status.answer_mode == "partial_answer_with_caveat"
+
+
+def test_knowledge_status_no_context_gap():
+    status = evaluate_knowledge_status(ml_signals=_substantive_signals())
+    assert status.answer_mode == "knowledge_gap"
+
+
+def test_knowledge_status_irrelevant_rag_gap():
+    status = evaluate_knowledge_status(
+        ml_signals=_substantive_signals(),
+        rag_matches=[{"distance": 0.95}],
+    )
+    assert status.answer_mode == "knowledge_gap"
+
+
+def test_knowledge_status_high_distance_but_text_overlap_grounded():
+    status = evaluate_knowledge_status(
+        message="What is included in the Enterprise plan?",
+        ml_signals=_substantive_signals(),
+        rag_matches=[
+            {
+                "distance": 1.06,
+                "text": "Enterprise Plan includes unlimited seats, dedicated voice models, 99.9% uptime SLA, and a dedicated account manager.",
+            }
+        ],
+    )
+    assert status.answer_mode == "grounded_answer"
+
+
+def test_knowledge_status_out_of_box_query_with_plan_rag_gap():
+    status = evaluate_knowledge_status(
+        message="Do you support WhatsApp abandoned cart automation?",
+        ml_signals=_substantive_signals(),
+        rag_matches=[
+            {
+                "distance": 1.06,
+                "text": "Enterprise Plan includes unlimited seats and a dedicated account manager. Pro includes custom RAG knowledge base integration.",
+            }
+        ],
+    )
+    assert status.answer_mode == "knowledge_gap"
+
+
+def test_voice_prompt_blocks_generic_knowledge_gap_filler():
+    assert "knowledge_status.answer_mode=knowledge_gap" in VOICE
+    assert "I don't have that in the knowledge base yet" in VOICE
+    assert "Do NOT say" in VOICE
+    assert "get back to you" in VOICE
+
+
+def test_rewrite_prompt_preserves_knowledge_gap_policy():
+    from services.crew.tasks.conversation_tasks import REWRITE
+
+    assert "Knowledge status: {knowledge_status_json}" in REWRITE
+    assert "do not claim support" in REWRITE
+    assert "I don't have that in the knowledge base yet" in REWRITE
+
+
+def test_safe_fallback_is_knowledge_gap_not_generic_followup():
+    assert "knowledge base" in SAFE_FALLBACK
+    assert "get back to you" not in SAFE_FALLBACK
+
+
 def run_all() -> None:
     tests = [
         test_intent_classifier,
@@ -163,6 +265,16 @@ def run_all() -> None:
         test_detect_reply_mode_small_talk,
         test_detect_reply_mode_substantive,
         test_ml_gate_small_talk_fixes,
+        test_knowledge_status_business_context_grounded,
+        test_knowledge_status_strong_rag_grounded,
+        test_knowledge_status_weak_rag_partial,
+        test_knowledge_status_no_context_gap,
+        test_knowledge_status_irrelevant_rag_gap,
+        test_knowledge_status_high_distance_but_text_overlap_grounded,
+        test_knowledge_status_out_of_box_query_with_plan_rag_gap,
+        test_voice_prompt_blocks_generic_knowledge_gap_filler,
+        test_rewrite_prompt_preserves_knowledge_gap_policy,
+        test_safe_fallback_is_knowledge_gap_not_generic_followup,
         test_ml_gate_approved,
         test_ml_gate_reject,
     ]

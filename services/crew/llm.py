@@ -11,6 +11,7 @@ unsupported key before the request reaches LiteLLM -> Groq.
 from __future__ import annotations
 
 import os
+import inspect
 from typing import Any
 
 from crewai import LLM
@@ -45,15 +46,18 @@ class GroqLLM(LLM):
                 if isinstance(msg, dict):
                     for key in _UNSUPPORTED_MSG_KEYS:
                         msg.pop(key, None)
-        return super().call(
-            messages,
-            tools=tools,
-            callbacks=callbacks,
-            available_functions=available_functions,
-            from_task=from_task,
-            from_agent=from_agent,
-            response_model=response_model,
-        )
+
+        kwargs = {
+            "tools": tools,
+            "callbacks": callbacks,
+            "available_functions": available_functions,
+            "from_task": from_task,
+            "from_agent": from_agent,
+        }
+        if "response_model" in inspect.signature(super().call).parameters:
+            kwargs["response_model"] = response_model
+
+        return super().call(messages, **kwargs)
 
 
 def get_llm(model: str | None = None, temperature: float = 0.3) -> GroqLLM:

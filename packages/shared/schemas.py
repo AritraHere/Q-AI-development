@@ -39,6 +39,15 @@ class MLSignals(BaseModel):
     reply_mode: Literal["small_talk", "substantive"] = "substantive"
 
 
+class KnowledgeStatus(BaseModel):
+    """How well internal context can support a factual answer."""
+
+    answer_mode: Literal["grounded_answer", "partial_answer_with_caveat", "knowledge_gap"]
+    confidence: float = Field(ge=0.0, le=1.0)
+    reason: str = ""
+    source_count: int = Field(default=0, ge=0)
+
+
 class ContextAnalysis(BaseModel):
     """Output of CustomerContextAnalyst — intent + emotion interpretation."""
 
@@ -87,6 +96,7 @@ class TurnResult(BaseModel):
     rewrite_fixes: list[str] = Field(default_factory=list)
     rag_attachments: list[dict[str, Any]] = Field(default_factory=list)
     session_memories: list[str] = Field(default_factory=list)
+    knowledge_status: KnowledgeStatus | None = None
 
 
 class SessionInput(BaseModel):

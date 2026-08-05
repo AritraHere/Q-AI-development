@@ -76,6 +76,7 @@ def run_conversation_turn(
             "business_context": turn_ctx["combined_context"],
             "rag_context": turn_ctx["rag_context_text"],
             "session_memory_context": turn_ctx["session_memory_text"],
+            "knowledge_status_json": _json(turn_ctx["knowledge_status"]),
             "ml_signals_json": _json(ml_signals),
             "reply_mode": ml_signals.reply_mode,
         }
@@ -107,4 +108,5 @@ def run_conversation_turn(
         "crew_result": result,
         "rag_matches": turn_ctx["rag_matches"],
         "session_memories": turn_ctx["session_memories"],
+        "knowledge_status": turn_ctx["knowledge_status"],
     }

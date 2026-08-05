@@ -19,6 +19,6 @@ def create_style_interpreter_agent() -> Agent:
         ),
         tools=[score_formality],
         llm=get_quality_llm(temperature=0.2),
-        verbose=True,
+        verbose=False,
         allow_delegation=False,
     )

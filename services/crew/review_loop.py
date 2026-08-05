@@ -23,8 +23,8 @@ from .ml_gate import BEST_EFFORT_FIDELITY, evaluate_draft
 from .tasks.conversation_tasks import create_conditional_review_task, create_rewrite_task
 
 SAFE_FALLBACK = (
-    "I want to make sure I give you the right answer — "
-    "let me look into this and get back to you shortly."
+    "I don't have enough verified info in the knowledge base to answer that cleanly, "
+    "and I don't want to guess."
 )
 
 def _best_effort_reply(draft: str, rewritten: str, draft_gate, rewrite_gate) -> tuple[str, list[str]]:
@@ -97,6 +97,7 @@ def _run_rewrite(
     prior_draft: str,
     rewrite_fixes: list[str],
     content_plan: Any,
+    knowledge_status: Any = None,
     reply_mode: str = "substantive",
 ) -> str:
     try:
@@ -111,6 +112,7 @@ def _run_rewrite(
                 "prior_draft": prior_draft,
                 "rewrite_fixes": fixes,
                 "content_plan": _json(content_plan),
+                "knowledge_status_json": _json(knowledge_status),
                 "reply_mode": reply_mode,
             }
         )
@@ -146,6 +148,7 @@ def run_turn(
     context_analysis = turn_out["context_analysis"]
     rag_matches = turn_out.get("rag_matches", [])
     session_memories = turn_out.get("session_memories", [])
+    knowledge_status = turn_out.get("knowledge_status")
 
     gate = evaluate_draft(draft, style_profile, reply_mode=ml_signals.reply_mode)
     ml_scores = {
@@ -175,6 +178,7 @@ def run_turn(
             flags=["approved", "ml_gate_pass"],
             rag_attachments=rag_matches,
             session_memories=session_memories,
+            knowledge_status=knowledge_status,
         )
 
     if gate.status == "borderline":
@@ -197,6 +201,7 @@ def run_turn(
                 prior_draft=review.customer_reply,
                 rewrite_fixes=review.rewrite_fixes or gate.rewrite_fixes,
                 content_plan=content_plan,
+                knowledge_status=knowledge_status,
                 reply_mode=ml_signals.reply_mode,
             )
             recheck = evaluate_draft(rewritten, style_profile, reply_mode=ml_signals.reply_mode)
@@ -211,6 +216,7 @@ def run_turn(
             review.needs_rewrite = False
         review.rag_attachments = rag_matches
         review.session_memories = session_memories
+        review.knowledge_status = knowledge_status
         return review
 
     # reject — max 1 rewrite
@@ -221,6 +227,7 @@ def run_turn(
         prior_draft=draft,
         rewrite_fixes=gate.rewrite_fixes,
         content_plan=content_plan,
+        knowledge_status=knowledge_status,
         reply_mode=ml_signals.reply_mode,
     )
     recheck = evaluate_draft(rewritten, style_profile, reply_mode=ml_signals.reply_mode)
@@ -243,6 +250,7 @@ def run_turn(
         flags=flags,
         rag_attachments=rag_matches,
         session_memories=session_memories,
+        knowledge_status=knowledge_status,
     )
 
 
