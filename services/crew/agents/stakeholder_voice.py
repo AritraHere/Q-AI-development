@@ -16,6 +16,6 @@ def create_stakeholder_voice_agent() -> Agent:
             "chat, clear for support issues. Authenticity and brevity over phrase-matching."
         ),
         llm=get_quality_llm(temperature=0.5),
-        verbose=True,
+        verbose=False,
         allow_delegation=False,
     )

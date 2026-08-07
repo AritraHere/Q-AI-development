@@ -15,6 +15,6 @@ def create_response_strategist_agent() -> Agent:
             "boundaries, next steps. You write bullet notes, never customer-facing prose."
         ),
         llm=get_fast_llm(temperature=0.2),
-        verbose=True,
+        verbose=False,
         allow_delegation=False,
     )

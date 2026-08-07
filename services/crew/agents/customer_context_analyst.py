@@ -16,6 +16,6 @@ def create_customer_context_analyst_agent() -> Agent:
             "response posture, never customer-facing wording."
         ),
         llm=get_fast_llm(temperature=0.1),
-        verbose=True,
+        verbose=False,
         allow_delegation=False,
     )

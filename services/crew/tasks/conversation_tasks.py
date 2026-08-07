@@ -29,10 +29,14 @@ Retrieved Session Memory (past user facts):
 Retrieved RAG Knowledge Base Chunks:
 {rag_context}
 
+Knowledge status:
+{knowledge_status_json}
+
 CRITICAL rules:
 - Always read the literal customer message first. It overrides weak ML labels.
 - If ml_reliable is false OR any confidence is below 0.40, treat ML intent/emotion as hints only.
 - Cross-reference retrieved RAG Knowledge Base Chunks for factual accuracy.
+- Treat Knowledge status as the grounding policy for factual claims.
 - A casual greeting (e.g. "hi", "hey", "what's up") is NOT pricing, support, or frustration.
 - Never invent pricing, billing, or escalation topics unless the customer explicitly mentions them or retrieved docs specify them.
 - If signal_notes is present, follow that guidance.
@@ -50,6 +54,7 @@ STRATEGIST = """Create a response CONTENT PLAN (not final wording).
 
 Use ContextAnalysis from the prior task.
 Business & RAG Knowledge Context: {business_context}
+Knowledge status: {knowledge_status_json}
 Reply mode: {reply_mode}
 
 Output ContentPlan:
@@ -67,6 +72,9 @@ Rules for reply_mode=small_talk:
 
 Rules for reply_mode=substantive:
 - Full plan with key_points, boundaries, and next_step when there is a real action
+- If Knowledge status is grounded_answer, plan a complete answer from internal facts.
+- If Knowledge status is partial_answer_with_caveat, plan only the supported answer and add a boundary naming what is not confirmed.
+- If Knowledge status is knowledge_gap, do not plan unsupported facts; plan a concise knowledge-base gap response.
 
 General: no customer-facing prose; no stakeholder style; use business_context facts only.
 """
@@ -83,12 +91,14 @@ Use ContentPlan from prior task.
 === CUSTOMER ===
 Latest message: \"\"\"{customer_message}\"\"\"
 Reply mode: {reply_mode}
+Knowledge status: {knowledge_status_json}
 
 Rules (both modes):
 1. Sound like {stakeholder_name}, not an AI
 2. Use StyleProfile vocabulary only when it fits naturally — never stack multiple signature phrases
 3. Never mention being AI
 4. Do NOT use "No worries" unless the customer apologized
+5. Do NOT say "I'll check", "I'll look into it", "get back to you", or similar vague filler.
 
 Rules for reply_mode=small_talk:
 - 1–2 sentences only; answer the question directly
@@ -99,6 +109,9 @@ Rules for reply_mode=substantive:
 - 2–4 sentences unless the topic requires more
 - Include a clear next step only when the content plan has a real action
 - If escalation_flag, drop humor; increase empathy
+- For knowledge_status.answer_mode=grounded_answer: answer fully using the provided internal facts.
+- For knowledge_status.answer_mode=partial_answer_with_caveat: answer the supported part and clearly say what is not confirmed in the knowledge base.
+- For knowledge_status.answer_mode=knowledge_gap: say "I don't have that in the knowledge base yet" in {stakeholder_name}'s style, then add that you do not want to guess.
 
 Output ONLY the reply text.
 """
@@ -139,8 +152,13 @@ Content plan:
 {content_plan}
 
 Reply mode: {reply_mode}
+Knowledge status: {knowledge_status_json}
 
 If reply_mode=small_talk: keep 1–2 sentences, remove support-ticket phrasing and unnecessary closings.
+
+If knowledge_status.answer_mode=grounded_answer: keep the answer grounded in the provided internal facts.
+If knowledge_status.answer_mode=partial_answer_with_caveat: preserve the caveat and do not add unsupported facts.
+If knowledge_status.answer_mode=knowledge_gap: say "I don't have that in the knowledge base yet" and do not claim support, availability, pricing, integrations, or policy details.
 
 Output ONLY revised reply text.
 """
