@@ -8,6 +8,8 @@ Clean Endpoint Surface:
 - POST   /rag/query             - Search RAG knowledge base directly
 - GET    /rag/stats             - Vector database status
 - POST   /style/setup           - Compile text description into StyleProfile
+- POST   /stt                   - Transcribe uploaded audio (AssemblyAI)
+- POST   /tts                   - Synthesize speech from text (Murf AI)
 - GET    /health                - Health check
 """
 
@@ -37,6 +39,7 @@ from services.crew.crews.style_setup_crew import run_style_setup
 from services.crew.memory_test import SessionMemoryManager
 from services.crew.rag_test import get_chroma_collection, ingest_document, query_knowledge_base
 from services.crew.review_loop import run_turn
+from services.crew.speech import SpeechServiceError, synthesize_speech, transcribe_audio
 
 app = FastAPI(
     title="Q-AI Stakeholder Voice API",
@@ -71,6 +74,11 @@ class RAGQueryRequest(BaseModel):
 class StyleSetupRequest(BaseModel):
     stakeholder_name: str
     style_description: str
+
+
+class TTSRequest(BaseModel):
+    text: str
+    voice_id: Optional[str] = Field(default=None)
 
 
 # --- Endpoints ---
@@ -188,6 +196,48 @@ def style_setup(request: StyleSetupRequest):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Style setup error: {str(e)}",
+        )
+
+
+@app.post("/stt")
+async def speech_to_text(file: UploadFile = File(...)):
+    audio_bytes = await file.read()
+    if not audio_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded audio file is empty.",
+        )
+
+    try:
+        result = transcribe_audio(audio_bytes)
+        return {"text": result["text"]}
+    except SpeechServiceError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e))
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Speech-to-text failed.",
+        )
+
+
+@app.post("/tts")
+def text_to_speech(request: TTSRequest):
+    text = request.text.strip()
+    if not text:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Text must not be empty.",
+        )
+
+    try:
+        result = synthesize_speech(text, voice_id=request.voice_id)
+        return {"audio_url": result["audio_url"], "text": text}
+    except SpeechServiceError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e))
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Text-to-speech failed.",
         )
 
 
